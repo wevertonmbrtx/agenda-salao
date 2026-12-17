@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agendamento por mensagem · Demonstração</title>
+<!--
+  Demonstração de venda: um arquivo só, sem internet, servidor ou banco de dados.
+  As telas do bot repetem as de src/agenda_salao/bot.py. Se mudar um texto lá, mude aqui.
+  Os clientes e horários já ocupados são inventados. Nada é enviado para lugar nenhum.
+-->
+<style>
+  :root {
+    --vinho: #7a1f3d;
+    --vinho-escuro: #5c142c;
+    --vinho-claro: #f3e4e9;
+    --tinta: #2a1a20;
+    --tinta-2: #6b5860;
+    --fundo: #f4f1f2;
+    --conversa: #e8e1e4;
+    --papel: #fff;
+    --linha: #ddd3d7;
+    --ocupado: #e0d7db;
+    --raio: 14px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; height: 100dvh;
+    background: var(--fundo); color: var(--tinta);
+    font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--vinho); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .topo {
+    display: flex; align-items: center; gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    background: var(--papel); border-bottom: 1px solid var(--linha);
+  }
+  .topo div { min-width: 0; flex: 1; }
+  .topo h1 { margin: 0; font-size: 1.15rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topo p { margin: 0; font-size: .82rem; color: var(--tinta-2); }
+  .secundario {
+    min-height: 44px; padding: 0 14px; border: 1px solid var(--linha); border-radius: 10px;
+    background: var(--papel); font-weight: 600; white-space: nowrap;
+  }
+  .secundario:hover { background: var(--vinho-claro); }
+  .principal {
+    min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px;
+    background: var(--vinho); color: #fff; font-weight: 600;
+  }
+  .principal:hover { background: var(--vinho-escuro); }
+
+  .abas { display: flex; background: var(--papel); border-bottom: 1px solid var(--linha); }
+  .abas button {
+    flex: 1; min-height: 48px; border: 0; background: none; font-weight: 600; color: var(--tinta-2);
+    border-bottom: 3px solid transparent;
+  }
+  .abas button[aria-selected="true"] { color: var(--vinho); border-bottom-color: var(--vinho); }
+  .novos {
+    display: inline-block; min-width: 22px; margin-left: 6px; padding: 0 6px; border-radius: 11px;
+    background: var(--vinho); color: #fff; font-size: .8rem; line-height: 22px;
+  }
+
+  main { flex: 1; min-height: 0; display: grid; }
+  .painel { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  .painel > h2 { display: none; }
+
+  /* Conversa */
+  #conversa { background: var(--conversa); }
+  #mensagens { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 86%; align-self: flex-start; }
+  .msg.cliente { align-self: flex-end; }
+  .balao { padding: 9px 13px; border-radius: var(--raio); background: var(--papel); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cliente .balao { background: var(--vinho); color: #fff; }
+  .rodape { display: block; margin-top: 6px; font-size: .8rem; color: var(--tinta-2); }
+  .opcoes { display: grid; gap: 4px; margin-top: 4px; }
+  .opcoes button {
+    min-height: 44px; padding: 8px 12px; border: 0; border-radius: var(--raio);
+    background: var(--papel); color: var(--vinho); font-weight: 600;
+  }
+  .opcoes button:hover { background: var(--vinho-claro); }
+  .digitando { color: var(--tinta-2); font-size: .9rem; }
+  .escrever { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linha); }
+  .escrever input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--linha); border-radius: 22px; background: var(--fundo); }
+
+  /* Agenda */
+  #agenda { background: var(--fundo); }
+  .dia { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px; }
+  .dia strong { flex: 1; text-align: center; font-size: 1.05rem; }
+  .dia button { min-width: 44px; padding: 0 10px; }
+  .resumo { margin: 0; padding: 0 16px 10px; text-align: center; font-size: .92rem; color: var(--tinta-2); }
+  .resumo b { color: var(--vinho); }
+  .rolagem { flex: 1; min-height: 0; overflow: auto; background: var(--papel); border-top: 1px solid var(--linha); }
+  .grade { display: grid; min-width: max-content; }
+  .cabeca { position: sticky; top: 0; z-index: 2; padding: 8px; background: var(--papel); border-bottom: 1px solid var(--linha); font-weight: 700; text-align: center; }
+  .horas { position: relative; width: 52px; }
+  .horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: .78rem; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .horas span:first-child { transform: none; }
+  .coluna { position: relative; min-width: 142px; border-left: 1px solid var(--linha); }
+  .coluna i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--linha); }
+  .fechado { position: absolute; left: 0; right: 0; display: grid; place-items: center; background: var(--fundo); color: var(--tinta-2); font-size: .82rem; }
+  .item { position: absolute; left: 4px; right: 4px; padding: 4px 8px; border-radius: 7px; background: var(--ocupado); font-size: .82rem; line-height: 1.3; overflow: hidden; }
+  .item b { font-variant-numeric: tabular-nums; }
+  .item span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item.bot { background: var(--vinho); color: #fff; }
+  .vazio { padding: 48px 24px; text-align: center; color: var(--tinta-2); }
+
+  /* Janelas */
+  dialog { width: min(460px, 100%); max-width: 100%; max-height: 86dvh; padding: 0; border: 0; border-radius: var(--raio); color: inherit; background: var(--papel); overflow: hidden; }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgb(42 26 32 / .5); }
+  dialog h2:focus { outline: none; }
+  dialog h2 { margin: 0; padding: 16px 18px 10px; font-size: 1.1rem; }
+  .corpo { overflow-y: auto; padding: 0 18px 14px; }
+  .acoes { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linha); }
+  #lista .corpo { padding: 0; }
+  #lista .corpo button { display: block; width: 100%; min-height: 52px; padding: 9px 18px; border: 0; border-top: 1px solid var(--linha); background: none; text-align: left; font-weight: 600; }
+  #lista .corpo button:hover { background: var(--vinho-claro); }
+  #lista small { display: block; font-weight: 400; font-size: .86rem; color: var(--tinta-2); }
+
+  fieldset { margin: 0 0 18px; padding: 0; border: 0; }
+  legend, .rotulo { display: block; margin-bottom: 6px; padding: 0; font-weight: 600; }
+  .campo { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); }
+  .linha { display: grid; gap: 6px; margin-bottom: 6px; align-items: end; }
+  .linha.prof { grid-template-columns: 1fr 44px; }
+  .linha.serv { grid-template-columns: 1fr 66px 74px 44px; }
+  .linha.horario { grid-template-columns: 1fr 1fr; }
+  .titulos { font-size: .8rem; color: var(--tinta-2); margin-bottom: 2px; }
+  .tirar { min-height: 44px; border: 0; border-radius: 10px; background: none; font-size: 1.3rem; color: var(--tinta-2); }
+  .tirar:hover { background: var(--vinho-claro); color: var(--vinho); }
+  .semana { display: flex; flex-wrap: wrap; gap: 6px; }
+  .semana label { position: relative; }
+  .semana input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .semana span { display: grid; place-items: center; min-width: 48px; min-height: 44px; border: 1px solid var(--linha); border-radius: 10px; }
+  .semana input:checked + span { background: var(--vinho); border-color: var(--vinho); color: #fff; font-weight: 600; }
+  .semana input:focus-visible + span { outline: 3px solid var(--vinho); outline-offset: 2px; }
+  .erro { margin: 0; padding: 0 18px 10px; color: #a3151f; font-weight: 600; }
+
+  @media (max-width: 859px) {
+    main[data-aba="conversa"] #agenda, main[data-aba="agenda"] #conversa { display: none; }
+    dialog { margin: auto 0 0; width: 100%; border-radius: var(--raio) var(--raio) 0 0; }
+  }
+  @media (min-width: 860px) {
+    .abas { display: none; }
+    main { grid-template-columns: minmax(340px, 410px) 1fr; }
+    #conversa { border-right: 1px solid var(--linha); }
+    .painel > h2 { display: block; margin: 0; padding: 10px 16px; font-size: .95rem; background: var(--papel); border-bottom: 1px solid var(--linha); }
+    .grade { min-width: 100%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .msg { animation: entra .18s ease-out; }
+    @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+  }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div>
+    <h1 id="nome-salao"></h1>
+    <p>Demonstração com clientes fictícios</p>
+  </div>
+  <button class="secundario" id="abrir-config" type="button">Personalizar</button>
+</header>
+
+<div class="abas" role="tablist" aria-label="Visões da demonstração">
+  <button type="button" role="tab" id="aba-conversa" aria-controls="conversa" aria-selected="true">O cliente vê</button>
+  <button type="button" role="tab" id="aba-agenda" aria-controls="agenda" aria-selected="false">O salão vê<span class="novos" id="novos" hidden></span></button>
+</div>
+
+<main data-aba="conversa">
+  <section class="painel" id="conversa" aria-label="Conversa do cliente">
+    <h2>O cliente vê</h2>
+    <div id="mensagens" role="log" aria-live="polite"></div>
+    <form class="escrever" id="escrever">
+      <input id="texto" autocomplete="off" maxlength="200" aria-label="Mensagem" placeholder="Escreva uma mensagem">
+      <button class="principal">Enviar</button>
+    </form>
+  </section>
+
+  <section class="painel" id="agenda" aria-label="Agenda do salão">
+    <h2>O salão vê</h2>
+    <div class="dia">
+      <button class="secundario" id="dia-antes" type="button" aria-label="Dia anterior">‹</button>
+      <strong id="dia-atual"></strong>
+      <button class="secundario" id="dia-depois" type="button" aria-label="Próximo dia">›</button>
+    </div>
+    <p class="resumo" id="resumo"></p>
+    <div class="rolagem" id="rolagem" tabindex="0" aria-label="Horários do dia"></div>
+  </section>
+</main>
+
+<dialog id="lista" aria-labelledby="lista-titulo">
+  <h2 id="lista-titulo" tabindex="-1"></h2>
+  <div class="corpo" id="lista-corpo"></div>
+  <div class="acoes"><button class="secundario" id="fechar-lista" type="button">Fechar</button></div>
+</dialog>
+
+<dialog id="config" aria-labelledby="config-titulo">
+  <h2 id="config-titulo" tabindex="-1">Deixe com a cara do salão</h2>
+  <div class="corpo">
+    <fieldset>
+      <label class="rotulo" for="c-nome">Nome do salão</label>
+      <input class="campo" id="c-nome" maxlength="60">
+    </fieldset>
+    <fieldset>
+      <legend>Profissionais</legend>
+      <div id="c-profissionais"></div>
+      <button class="secundario" id="mais-prof" type="button">Adicionar profissional</button>
+    </fieldset>
+    <fieldset>
+      <legend>Serviços</legend>
+      <div class="linha serv titulos" aria-hidden="true"><span>Nome</span><span>Minutos</span><span>Preço R$</span><span></span></div>
+      <div id="c-servicos"></div>
+      <button class="secundario" id="mais-serv" type="button">Adicionar serviço</button>
+    </fieldset>
+    <fieldset>
+      <legend>Dias de atendimento</legend>
+      <div class="semana" id="c-dias"></div>
+    </fieldset>
+    <div class="linha horario">
+      <label><span class="rotulo">Abre às</span><input class="campo" id="c-abre" type="time"></label>
+      <label><span class="rotulo">Fecha às</span><input class="campo" id="c-fecha" type="time"></label>
+    </div>
+  </div>
+  <p class="erro" id="c-erro" role="alert" hidden></p>
+  <div class="acoes">
+    <button class="secundario" id="cancelar-config" type="button">Cancelar</button>
+    <button class="principal" id="salvar-config" type="button">Salvar e recomeçar</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- Configuração
+
+const PADRAO = {
+  salao: "Barbearia do Bairro",
+  profissionais: ["Ana", "João"],
+  servicos: [
+    { nome: "Corte masculino", min: 30, preco: 40 },
+    { nome: "Barba", min: 20, preco: 25 },
+    { nome: "Corte + barba", min: 50, preco: 60 },
+    { nome: "Escova", min: 45, preco: 50 },
+  ],
+  dias: [2, 3, 4, 5, 6], // 0 = domingo
+  abre: 9 * 60,
+  fecha: 19 * 60,
+};
+const CHAVE = "demo-agenda-salao";
+const PASSO = 15, DIAS_A_FRENTE = 14, MAX_LINHAS = 10, POR_PAGINA = 9;
+const ALMOCO = [12 * 60, 13 * 60];
+const FICTICIOS = ["Carla", "Rafael", "Beatriz", "Marcos", "Dona Lúcia", "Tiago", "Patrícia", "Diego", "Sônia", "Felipe", "Juliana", "Seu Antônio"];
+const RODAPE = "Digite menu para recomeçar";
+
+const $ = (id) => document.getElementById(id);
+const copia = (o) => JSON.parse(JSON.stringify(o));
+
+function configValida(c) {
+  return c && typeof c.salao === "string" && Array.isArray(c.profissionais) && c.profissionais.length > 0
+    && Array.isArray(c.servicos) && c.servicos.length > 0 && Array.isArray(c.dias) && c.dias.length > 0
+    && Number.isFinite(c.abre) && Number.isFinite(c.fecha) && c.fecha > c.abre;
+}
+function lerConfig() {
+  try {
+    const salva = JSON.parse(localStorage.getItem(CHAVE));
+    if (configValida(salva)) return salva;
+  } catch { /* sem armazenamento: usa o padrão */ }
+  return copia(PADRAO);
+}
+
+let config = lerConfig();
+let agendamentos = [];   // {id, prof, dia, ini, fim, servico, preco, cliente, bot}
+let proximoId = 1;
+let etapa = null;        // última tela do bot, para repetir quando ele não entende
+let ultimasOpcoes = [];
+let diaVisto = null;
+let naoVistos = 0;
+let conversaAtual = 0;   // muda ao recomeçar: respostas atrasadas da conversa velha são descartadas
+
+// ---------------------------------------------------------------- Datas e formatos
+
+const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const dois = (n) => String(n).padStart(2, "0");
+const codigoDia = (d) => `${d.getFullYear()}${dois(d.getMonth() + 1)}${dois(d.getDate())}`;
+const lerDia = (s) => new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+const somaDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const hoje = () => codigoDia(new Date());
+const agoraMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const hora = (m) => `${dois(Math.floor(m / 60))}:${dois(m % 60)}`;
+const maiuscula = (s) => s[0].toUpperCase() + s.slice(1);
+const diaLongo = (s) => { const d = lerDia(s); return `${DIAS[d.getDay()]}, ${dois(d.getDate())}/${dois(d.getMonth() + 1)}`; };
+function diaCurto(s) {
+  const d = lerDia(s), data = `${dois(d.getDate())}/${dois(d.getMonth() + 1)}`;
+  if (s === hoje()) return `Hoje, ${data}`;
+  if (s === codigoDia(somaDias(new Date(), 1))) return `Amanhã, ${data}`;
+  return `${maiuscula(DIAS[d.getDay()].slice(0, 3))}, ${data}`;
+}
+const reais = (v) => `R$ ${Number(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+function duracao(m) {
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? (r ? `${h}h${dois(r)}` : `${h}h`) : `${r} min`;
+}
+
+// ---------------------------------------------------------------- Agenda
+
+function turnos(dia) {
+  if (!config.dias.includes(lerDia(dia).getDay())) return [];
+  const { abre, fecha } = config;
+  if (abre < ALMOCO[0] && fecha > ALMOCO[1]) return [[abre, ALMOCO[0]], [ALMOCO[1], fecha]];
+  return [[abre, fecha]];
+}
+const doDia = (prof, dia) => agendamentos.filter((a) => a.prof === prof && a.dia === dia);
+
+function livres(prof, min, dia) {
+  const ocupados = doDia(prof, dia), resultado = [];
+  const minimo = dia === hoje() ? agoraMin() : -1;
+  for (const [ini, fim] of turnos(dia)) {
+    for (let t = ini; t + min <= fim; t += PASSO) {
+      if (t > minimo && !ocupados.some((o) => t < o.fim && t + min > o.ini)) resultado.push(t);
+    }
+  }
+  return resultado;
+}
+
+// Sorteio com semente: a mesma data mostra sempre a mesma agenda fictícia.
+function sorteador(semente) {
+  return () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function criarAgendaFicticia() {
+  agendamentos = [];
+  for (let n = 0; n < DIAS_A_FRENTE; n++) {
+    const dia = codigoDia(somaDias(new Date(), n));
+    const cheio = Math.max(0.2, 0.68 - n * 0.045); // os dias próximos são mais disputados
+    config.profissionais.forEach((_, prof) => {
+      const acaso = sorteador(+dia + prof * 7919);
+      for (const [ini, fim] of turnos(dia)) {
+        for (let t = ini; t < fim;) {
+          const s = config.servicos[Math.floor(acaso() * config.servicos.length)];
+          if (acaso() < cheio && t + s.min <= fim) {
+            agendamentos.push({
+              id: proximoId++, prof, dia, ini: t, fim: t + s.min, servico: s.nome, preco: s.preco,
+              cliente: FICTICIOS[Math.floor(acaso() * FICTICIOS.length)], bot: false,
+            });
+            t = Math.ceil((t + s.min) / PASSO) * PASSO;
+          } else t += PASSO * 2;
+        }
+      }
+    });
+  }
+}
+
+// ---------------------------------------------------------------- Bot (mesmas telas de bot.py)
+
+const O_AGENDAR = { id: "agendar", t: "Agendar horário" };
+const O_MEUS = { id: "meus", t: "Meus horários" };
+const O_MENU = { id: "menu", t: "Menu" };
+const PERIODOS = { manha: "Manhã", tarde: "Tarde", noite: "Noite" };
+const periodoDe = (m) => (m < 720 ? "manha" : m < 1080 ? "tarde" : "noite");
+const botoes = (corpo, opcoes) => ({ corpo, opcoes });
+const lista = (corpo, botao, opcoes) => ({ corpo, botao, opcoes, rodape: RODAPE });
+const comAviso = (tela, aviso) => ({ ...tela, corpo: `${aviso}\n\n${tela.corpo}` });
+
+function paginar(itens, pagina) {
+  const resto = itens.slice(pagina * POR_PAGINA);
+  return resto.length <= MAX_LINHAS ? [resto, false] : [resto.slice(0, POR_PAGINA), true];
+}
+const resumo = (servico, prof, dia, h) => `*${servico}* com ${prof}\n📅 ${diaLongo(dia)} às ${hora(h)}`;
+const meus = () => agendamentos
+  .filter((a) => a.bot && (a.dia > hoje() || (a.dia === hoje() && a.ini > agoraMin())))
+  .sort((a, b) => a.dia.localeCompare(b.dia) || a.ini - b.ini);
+
+function telaHorarios(p, s, dia, hs, periodo, pagina) {
+  const prof = config.profissionais[p], servico = config.servicos[s];
+  const [itens, mais] = paginar(hs, pagina);
+  const opcoes = itens.map((h) => ({ id: `hora:${p}:${s}:${dia}:${h}`, t: hora(h), d: `até ${hora(h + servico.min)}` }));
+  if (mais) opcoes.push({ id: `per:${p}:${s}:${dia}:${periodo}:${pagina + 1}`, t: "Mais horários" });
+  const trecho = periodo ? ` (${PERIODOS[periodo].toLowerCase()})` : "";
+  return lista(`Horários livres ${diaLongo(dia)}${trecho} para *${servico.nome}* com ${prof}:`, "Ver horários", opcoes);
+}
+
+// Recebe o código do botão tocado e devolve a tela. Confere a agenda de novo a cada passo.
+function executar(codigo) {
+  const [nome, ...partes] = codigo.split(":");
+  etapa = codigo;
+  if (nome === "menu") {
+    return botoes(`Olá! 👋\nVocê está no agendamento automático de *${config.salao}*.\n\nO que você quer fazer?`, [O_AGENDAR, O_MEUS]);
+  }
+  if (nome === "agendar") {
+    if (config.profissionais.length === 1) return executar("prof:0");
+    const servicos = config.servicos.map((s) => s.nome).join(", ");
+    return lista("Com quem você quer agendar?", "Profissionais",
+      config.profissionais.map((t, i) => ({ id: `prof:${i}`, t, d: servicos })));
+  }
+  if (nome === "meus") {
+    const marcados = meus();
+    if (!marcados.length) return botoes("Você não tem nenhum horário marcado.", [O_AGENDAR, O_MENU]);
+    return lista("Seus próximos horários. Toque em um para ver ou desmarcar:", "Meus horários",
+      marcados.slice(0, MAX_LINHAS).map((a) => ({
+        id: `ver:${a.id}`, t: `${diaCurto(a.dia)} ${hora(a.ini)}`, d: `${a.servico} com ${config.profissionais[a.prof]}`,
+      })));
+  }
+  if (nome === "ver" || nome === "cancelar") {
+    const a = meus().find((m) => m.id === +partes[0]);
+    if (!a) return comAviso(executar("meus"), "Essa opção não está mais disponível.");
+    if (nome === "ver") {
+      return botoes(`${resumo(a.servico, config.profissionais[a.prof], a.dia, a.ini)}\n\nQuer desmarcar este horário?`,
+        [{ id: `cancelar:${a.id}`, t: "Desmarcar" }, { id: "meus", t: "Voltar" }]);
+    }
+    agendamentos = agendamentos.filter((o) => o !== a);
+    etapa = "menu";
+    mostrarNaAgenda(a, false);
+    return botoes(`Pronto, desmarquei *${a.servico}* de ${diaLongo(a.dia)} às ${hora(a.ini)}. O horário ficou livre.\n\nQuer marcar outro?`, [O_AGENDAR, O_MENU]);
+  }
+
+  const p = +partes[0], prof = config.profissionais[p];
+  if (nome === "prof") {
+    if (config.servicos.length === 1) return executar(`serv:${p}:0`);
+    return lista(`Qual serviço você quer fazer com *${prof}*?`, "Serviços",
+      config.servicos.map((s, i) => ({ id: `serv:${p}:${i}`, t: s.nome, d: duracao(s.min) + (s.preco ? ` · ${reais(s.preco)}` : "") })));
+  }
+
+  const s = +partes[1], servico = config.servicos[s];
+  if (nome === "serv") {
+    const dias = [];
+    for (let n = 0; n < DIAS_A_FRENTE; n++) {
+      const dia = codigoDia(somaDias(new Date(), n)), total = livres(p, servico.min, dia).length;
+      if (total) dias.push({ id: `dia:${p}:${s}:${dia}`, t: diaCurto(dia), d: total === 1 ? "1 horário livre" : `${total} horários livres` });
+    }
+    if (!dias.length) {
+      return botoes(`Não encontrei horários livres para *${servico.nome}* com ${prof} nos próximos ${DIAS_A_FRENTE} dias. 😕`,
+        config.profissionais.length > 1 ? [{ id: "agendar", t: "Outro profissional" }, O_MENU] : [O_MENU]);
+    }
+    return lista(`*${servico.nome}* com ${prof}.\nEscolha o dia:`, "Ver dias", dias.slice(0, MAX_LINHAS));
+  }
+
+  const dia = partes[2], hs = livres(p, servico.min, dia);
+  if (nome !== "ok" && !hs.length) return comAviso(executar(`serv:${p}:${s}`), "Esse dia não tem mais horários livres. Escolha outro:");
+  if (nome === "dia") {
+    if (hs.length <= MAX_LINHAS) return telaHorarios(p, s, dia, hs, null, 0);
+    const conta = (per) => hs.filter((h) => periodoDe(h) === per).length;
+    const periodos = Object.keys(PERIODOS).filter(conta);
+    if (periodos.length === 1) return telaHorarios(p, s, dia, hs, periodos[0], 0);
+    return botoes(`${maiuscula(diaLongo(dia))}: ${hs.length} horários livres para *${servico.nome}* com ${prof}.\nQual período você prefere?`,
+      periodos.map((per) => ({ id: `per:${p}:${s}:${dia}:${per}`, t: `${PERIODOS[per]} (${conta(per)})` })));
+  }
+  if (nome === "per") {
+    const doPeriodo = hs.filter((h) => periodoDe(h) === partes[3]);
+    return doPeriodo.length ? telaHorarios(p, s, dia, doPeriodo, partes[3], +(partes[4] || 0)) : executar(`dia:${p}:${s}:${dia}`);
+  }
+
+  const h = +partes[3];
+  if (nome === "ok" && meus().some((a) => a.prof === p && a.dia === dia && a.ini === h && a.servico === servico.nome)) {
+    return comAviso(executar("menu"), "Esse horário já está marcado para você. ✅");
+  }
+  if (!hs.includes(h)) {
+    return comAviso(executar(`${hs.length ? "dia" : "serv"}:${p}:${s}${hs.length ? `:${dia}` : ""}`),
+      "Poxa, esse horário acabou de ser ocupado. 😕 Veja os que ainda estão livres:");
+  }
+  if (nome === "hora") {
+    return botoes(`Confira seu agendamento:\n\n${resumo(servico.nome, prof, dia, h)} (${duracao(servico.min)})${servico.preco ? `\n💰 ${reais(servico.preco)}` : ""}\n\nPosso confirmar?`,
+      [{ id: `ok:${p}:${s}:${dia}:${h}`, t: "Confirmar" }, { id: `dia:${p}:${s}:${dia}`, t: "Outro horário" }, { id: "menu", t: "Cancelar" }]);
+  }
+  const novo = { id: proximoId++, prof: p, dia, ini: h, fim: h + servico.min, servico: servico.nome, preco: servico.preco, cliente: "Você", bot: true };
+  agendamentos.push(novo);
+  etapa = "menu";
+  mostrarNaAgenda(novo, true);
+  return { corpo: `✅ Agendado!\n\n${resumo(servico.nome, prof, dia, h)}\n\nSe precisar desmarcar, mande *menu* e toque em "Meus horários".`, opcoes: [] };
+}
+
+function responderTexto(texto) {
+  const normal = texto.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
+  const palavras = normal.split(" ");
+  const tem = (...p) => p.some((x) => palavras.includes(x));
+  if (normal.includes("meus horarios") || normal.includes("meu horario") || tem("desmarcar", "cancelar")) return executar("meus");
+  if (tem("agendar", "marcar", "agendamento")) return executar("agendar");
+  if (/^(oi|oie|ola)\b/.test(normal) || ["menu", "inicio", "comecar", "voltar", "bom dia", "boa tarde", "boa noite", "e ai"].includes(normal)) return executar("menu");
+  if (!etapa) return executar("menu");
+  const numero = /^([1-9]|10)$/.test(normal) ? +normal : 0;
+  if (numero && numero <= ultimasOpcoes.length) return executar(ultimasOpcoes[numero - 1].id);
+  return comAviso(executar(etapa), "Não entendi. 🙂 Toque em uma das opções abaixo ou digite *menu* para recomeçar.");
+}
+
+// ---------------------------------------------------------------- Conversa na tela
+
+function escreverCom(el, texto) { // *negrito*, sem interpretar HTML
+  texto.split(/(\*[^*\n]+\*)/).forEach((parte) => {
+    if (/^\*[^*\n]+\*$/.test(parte)) {
+      const b = document.createElement("b");
+      b.textContent = parte.slice(1, -1);
+      el.append(b);
+    } else el.append(parte);
+  });
+}
+function criar(tag, classe, texto) {
+  const el = document.createElement(tag);
+  if (classe) el.className = classe;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+function botao(texto, aoTocar, classe) {
+  const b = criar("button", classe, texto);
+  b.type = "button";
+  b.addEventListener("click", aoTocar);
+  return b;
+}
+function acrescentar(el) {
+  $("mensagens").append(el);
+  $("mensagens").scrollTop = $("mensagens").scrollHeight;
+}
+function falaDoCliente(texto) {
+  const msg = criar("div", "msg cliente");
+  msg.append(criar("div", "balao", texto));
+  acrescentar(msg);
+}
+function falaDoBot(tela) {
+  const msg = criar("div", "msg"), balao = criar("div", "balao");
+  escreverCom(balao, tela.corpo);
+  if (tela.rodape) balao.append(criar("small", "rodape", tela.rodape));
+  msg.append(balao);
+  if (tela.opcoes.length) {
+    const caixa = criar("div", "opcoes");
+    if (tela.botao) caixa.append(botao(tela.botao, () => abrirLista(tela)));
+    else tela.opcoes.forEach((o) => caixa.append(botao(o.t, () => tocar(o))));
+    msg.append(caixa);
+    ultimasOpcoes = tela.opcoes;
+  }
+  acrescentar(msg);
+}
+function responder(decidir) {
+  const conversa = conversaAtual;
+  const aviso = criar("div", "msg digitando", "digitando…");
+  acrescentar(aviso);
+  setTimeout(() => {
+    aviso.remove();
+    if (conversa === conversaAtual) falaDoBot(decidir());
+  }, 450);
+}
+function tocar(opcao) {
+  falaDoCliente(opcao.t);
+  responder(() => executar(opcao.id));
+}
+function abrirLista(tela) {
+  $("lista-titulo").textContent = tela.botao;
+  $("lista-corpo").replaceChildren(...tela.opcoes.map((o) => {
+    const b = botao(o.t, () => { $("lista").close(); tocar(o); });
+    if (o.d) b.append(criar("small", "", o.d));
+    return b;
+  }));
+  $("lista").showModal();
+  $("lista-titulo").focus();
+  $("lista-corpo").scrollTop = 0;
+}
+function recomecar() {
+  conversaAtual++;
+  etapa = null;
+  ultimasOpcoes = [];
+  naoVistos = 0;
+  criarAgendaFicticia();
+  $("nome-salao").textContent = config.salao;
+  $("mensagens").replaceChildren();
+  const convite = criar("div", "msg"), caixa = criar("div", "opcoes");
+  convite.append(criar("div", "balao", "Faça de conta que você é cliente e quer marcar um horário."));
+  caixa.append(botao("Mandar “Oi”", () => { falaDoCliente("Oi"); responder(() => responderTexto("Oi")); }));
+  convite.append(caixa);
+  acrescentar(convite);
+  diaVisto = hoje();
+  for (let n = 0; n < DIAS_A_FRENTE && !turnos(diaVisto).length; n++) diaVisto = codigoDia(somaDias(new Date(), n + 1));
+  desenharAgenda();
+}
+
+// ---------------------------------------------------------------- Agenda na tela
+
+const PX = 1.75; // pixels por minuto
+
+function desenharAgenda() {
+  $("dia-atual").textContent = diaCurto(diaVisto);
+  $("dia-antes").disabled = diaVisto <= hoje();
+  const doBot = agendamentos.filter((a) => a.bot);
+  const r = $("resumo");
+  if (doBot.length) {
+    const total = doBot.reduce((soma, a) => soma + a.preco, 0);
+    const b = criar("b", "", `${doBot.length} ${doBot.length === 1 ? "horário marcado" : "horários marcados"} pelo bot`);
+    r.replaceChildren(b, total ? `, ${reais(total)} em serviços` : "");
+  } else r.textContent = "O que o cliente marcar na conversa aparece aqui na hora.";
+  $("novos").hidden = !naoVistos;
+  $("novos").textContent = naoVistos;
+
+  const horarios = turnos(diaVisto);
+  if (!horarios.length) {
+    $("rolagem").replaceChildren(criar("p", "vazio", "O salão não abre neste dia."));
+    return;
+  }
+  const { abre, fecha } = config, altura = (fecha - abre) * PX;
+  const grade = criar("div", "grade");
+  grade.style.gridTemplateColumns = `52px repeat(${config.profissionais.length}, minmax(142px, 1fr))`;
+  grade.append(criar("div", "cabeca"), ...config.profissionais.map((nome) => criar("div", "cabeca", nome)));
+
+  const horas = criar("div", "horas");
+  horas.style.height = `${altura}px`;
+  const marcas = [];
+  for (let t = Math.ceil(abre / 60) * 60; t < fecha; t += 60) marcas.push(t);
+  marcas.forEach((t) => { const s = criar("span", "", hora(t)); s.style.top = `${(t - abre) * PX}px`; horas.append(s); });
+  grade.append(horas);
+
+  config.profissionais.forEach((_, prof) => {
+    const coluna = criar("div", "coluna");
+    coluna.style.height = `${altura}px`;
+    marcas.forEach((t) => { const i = criar("i"); i.style.top = `${(t - abre) * PX}px`; coluna.append(i); });
+    if (horarios.length === 2) {
+      const almoco = criar("div", "fechado", "Almoço");
+      almoco.style.top = `${(ALMOCO[0] - abre) * PX}px`;
+      almoco.style.height = `${(ALMOCO[1] - ALMOCO[0]) * PX}px`;
+      coluna.append(almoco);
+    }
+    doDia(prof, diaVisto).sort((a, b) => a.ini - b.ini).forEach((a) => {
+      const item = criar("div", a.bot ? "item bot" : "item"), titulo = criar("span");
+      item.style.top = `${(a.ini - abre) * PX + 1}px`;
+      item.style.height = `${(a.fim - a.ini) * PX - 2}px`;
+      item.title = `${hora(a.ini)} às ${hora(a.fim)}: ${a.cliente}, ${a.servico}`;
+      titulo.append(criar("b", "", hora(a.ini)), ` ${a.bot ? "Pelo bot" : a.cliente}`);
+      item.append(titulo);
+      if (a.fim - a.ini >= 25) item.append(criar("span", "", a.servico));
+      if (a.bot) item.dataset.id = a.id;
+      coluna.append(item);
+    });
+    grade.append(coluna);
+  });
+  $("rolagem").replaceChildren(grade);
+}
+function mostrarNaAgenda(a, novo) {
+  diaVisto = a.dia;
+  if (novo && $("agenda").offsetParent === null) naoVistos++;
+  desenharAgenda();
+  rolarAte(a.id);
+}
+function rolarAte(id) {
+  const item = document.querySelector(`.item[data-id="${id}"]`);
+  if (item) $("rolagem").scrollTop = item.offsetTop - $("rolagem").clientHeight / 3;
+}
+function trocarAba(aba) {
+  document.querySelector("main").dataset.aba = aba;
+  for (const nome of ["conversa", "agenda"]) $(`aba-${nome}`).setAttribute("aria-selected", nome === aba);
+  if (aba === "agenda") {
+    naoVistos = 0;
+    desenharAgenda();
+    const ultimo = agendamentos.findLast((a) => a.bot && a.dia === diaVisto);
+    if (ultimo) rolarAte(ultimo.id);
+  }
+}
+
+// ---------------------------------------------------------------- Personalizar
+
+function linhaProfissional(nome = "") {
+  const linha = criar("div", "linha prof"), campo = criar("input", "campo");
+  campo.value = nome; campo.maxLength = 24; campo.setAttribute("aria-label", "Nome do profissional");
+  const tirar = botao("×", () => linha.remove(), "tirar");
+  tirar.setAttribute("aria-label", "Remover profissional");
+  linha.append(campo, tirar);
+  return linha;
+}
+function linhaServico(s = { nome: "", min: 30, preco: 0 }) {
+  const linha = criar("div", "linha serv");
+  const campo = (valor, rotulo, numero) => {
+    const c = criar("input", "campo");
+    c.value = valor; c.setAttribute("aria-label", rotulo);
+    if (numero) c.inputMode = "decimal"; else c.maxLength = 24;
+    return c;
+  };
+  const tirar = botao("×", () => linha.remove(), "tirar");
+  tirar.setAttribute("aria-label", "Remover serviço");
+  linha.append(campo(s.nome, "Nome do serviço"), campo(s.min, "Duração em minutos", true),
+    campo(String(s.preco).replace(".", ","), "Preço em reais", true), tirar);
+  return linha;
+}
+function abrirConfig() {
+  $("c-nome").value = config.salao;
+  $("c-profissionais").replaceChildren(...config.profissionais.map(linhaProfissional));
+  $("c-servicos").replaceChildren(...config.servicos.map(linhaServico));
+  $("c-dias").replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const rotulo = criar("label"), caixa = criar("input");
+    caixa.type = "checkbox"; caixa.value = d; caixa.checked = config.dias.includes(d);
+    rotulo.append(caixa, criar("span", "", maiuscula(DIAS[d].slice(0, 3))));
+    return rotulo;
+  }));
+  $("c-abre").value = hora(config.abre);
+  $("c-fecha").value = hora(config.fecha);
+  $("c-erro").hidden = true;
+  $("config").showModal();
+  $("config-titulo").focus();
+}
+function salvarConfig() {
+  const minutos = (v) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+  const nova = {
+    salao: $("c-nome").value.trim(),
+    profissionais: [...$("c-profissionais").querySelectorAll("input")].map((c) => c.value.trim()).filter(Boolean),
+    servicos: [...$("c-servicos").children].map((linha) => {
+      const [nome, min, preco] = [...linha.querySelectorAll("input")].map((c) => c.value.trim());
+      return { nome, min: Number(min), preco: Number((preco || "0").replace(/\./g, "").replace(",", ".")) };
+    }).filter((s) => s.nome),
+    dias: [...$("c-dias").querySelectorAll("input:checked")].map((c) => +c.value),
+    abre: minutos($("c-abre").value),
+    fecha: minutos($("c-fecha").value),
+  };
+  const erro = !nova.salao ? "Escreva o nome do salão."
+    : !nova.profissionais.length ? "Coloque pelo menos um profissional."
+    : nova.profissionais.length > MAX_LINHAS ? "A demonstração aceita até 10 profissionais."
+    : !nova.servicos.length ? "Coloque pelo menos um serviço."
+    : nova.servicos.length > MAX_LINHAS ? "A demonstração aceita até 10 serviços."
+    : nova.servicos.some((s) => !Number.isInteger(s.min) || s.min < 5 || s.min > 480) ? "A duração de cada serviço deve ter entre 5 e 480 minutos."
+    : nova.servicos.some((s) => !Number.isFinite(s.preco) || s.preco < 0) ? "Confira os preços: use só números, como 40 ou 40,50."
+    : !nova.dias.length ? "Marque pelo menos um dia de atendimento."
+    : !(nova.fecha > nova.abre) ? "O horário de fechar precisa ser depois do horário de abrir."
+    : "";
+  if (erro) {
+    $("c-erro").textContent = erro;
+    $("c-erro").hidden = false;
+    return;
+  }
+  config = nova;
+  try { localStorage.setItem(CHAVE, JSON.stringify(config)); } catch { /* continua só nesta visita */ }
+  $("config").close();
+  trocarAba("conversa");
+  recomecar();
+}
+
+// ---------------------------------------------------------------- Ligações
+
+$("escrever").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const texto = $("texto").value.trim();
+  if (!texto) return;
+  $("texto").value = "";
+  falaDoCliente(texto);
+  responder(() => responderTexto(texto));
+});
+$("aba-conversa").addEventListener("click", () => trocarAba("conversa"));
+$("aba-agenda").addEventListener("click", () => trocarAba("agenda"));
+$("dia-antes").addEventListener("click", () => { diaVisto = codigoDia(somaDias(lerDia(diaVisto), -1)); desenharAgenda(); });
+$("dia-depois").addEventListener("click", () => { diaVisto = codigoDia(somaDias(lerDia(diaVisto), 1)); desenharAgenda(); });
+$("fechar-lista").addEventListener("click", () => $("lista").close());
+$("abrir-config").addEventListener("click", abrirConfig);
+$("cancelar-config").addEventListener("click", () => $("config").close());
+$("salvar-config").addEventListener("click", salvarConfig);
+$("mais-prof").addEventListener("click", () => { const l = linhaProfissional(); $("c-profissionais").append(l); l.querySelector("input").focus(); });
+$("mais-serv").addEventListener("click", () => { const l = linhaServico(); $("c-servicos").append(l); l.querySelector("input").focus(); });
+recomecar();
+</script>
+</body>
+</html>

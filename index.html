@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda Salão: agendamento pelo WhatsApp para barbearias e salões</title>
+<meta name="description" content="O cliente marca o horário pelo WhatsApp e ele entra na agenda da barbearia ou do salão. Em fase de testes: experimente a demonstração.">
+<meta property="og:title" content="Agenda Salão">
+<meta property="og:description" content="O cliente marca o horário pelo WhatsApp e ele entra na agenda do salão. Experimente a demonstração.">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237a1f3d'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --vinho: #7a1f3d; --vinho-escuro: #5c142c; --vinho-claro: #f3e4e9;
+    --tinta: #2a1a20; --tinta-2: #6b5860; --fundo: #f4f1f2; --conversa: #e8e1e4;
+    --papel: #fff; --linha: #ddd3d7; --raio: 14px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--papel); color: var(--tinta); font: 17px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--vinho); }
+  :focus-visible { outline: 3px solid var(--vinho); outline-offset: 3px; border-radius: 4px; }
+  .largura { width: min(1040px, 100%); margin: 0 auto; padding: 0 20px; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
+
+  .topo { display: flex; align-items: center; min-height: 64px; font-weight: 700; font-size: 1.1rem; color: var(--vinho); }
+
+  .abertura { background: var(--fundo); border-block: 1px solid var(--linha); }
+  .abertura .largura { display: grid; gap: 36px; padding-block: 48px; }
+  .abertura h1 { font-size: clamp(1.9rem, 5.4vw, 2.9rem); letter-spacing: -.015em; }
+  .abertura .texto > p { margin-top: 18px; font-size: 1.12rem; max-width: 34em; }
+  .abertura .nota { font-size: .95rem; color: var(--tinta-2); margin-top: 12px; }
+  .botao {
+    display: inline-flex; align-items: center; min-height: 52px; margin-top: 26px; padding: 0 24px;
+    border-radius: 12px; background: var(--vinho); color: #fff; font-weight: 650; text-decoration: none;
+  }
+  .botao:hover { background: var(--vinho-escuro); }
+
+  .conversa { display: grid; gap: 8px; align-content: center; padding: 20px 16px; border-radius: var(--raio); background: var(--conversa); font-size: .98rem; }
+  .conversa p { max-width: 84%; padding: 9px 13px; border-radius: var(--raio); background: var(--papel); justify-self: start; }
+  .conversa .cliente { background: var(--vinho); color: #fff; justify-self: end; }
+
+  section.bloco { padding-block: 52px; }
+  section.bloco + section.bloco { border-top: 1px solid var(--linha); }
+  .bloco h2 { font-size: 1.6rem; margin-bottom: 24px; }
+  .passos { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: passo; }
+  .passos li { counter-increment: passo; padding-left: 52px; position: relative; }
+  .passos li::before {
+    content: counter(passo); position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--vinho-claro); color: var(--vinho); font-weight: 700;
+  }
+  .passos h3, .lista h3 { font-size: 1.1rem; margin-bottom: 4px; }
+  .passos p, .lista p { color: var(--tinta-2); }
+  .lista { display: grid; gap: 26px 40px; }
+  .situacao p + p, .privacidade p + p { margin-top: 12px; }
+  .situacao p, .privacidade p { max-width: 42em; }
+
+  footer { background: var(--fundo); border-top: 1px solid var(--linha); color: var(--tinta-2); font-size: .92rem; }
+  footer .largura { padding-block: 28px calc(28px + env(safe-area-inset-bottom)); }
+
+  @media (min-width: 800px) {
+    .abertura .largura { grid-template-columns: 1.25fr 1fr; align-items: center; gap: 56px; padding-block: 72px; }
+    .passos { grid-template-columns: repeat(3, 1fr); gap: 32px; }
+    .passos li { padding: 50px 0 0; }
+    .lista { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="largura topo">Agenda Salão</header>
+
+<main>
+  <div class="abertura">
+    <div class="largura">
+      <div class="texto">
+        <h1>O cliente marca pelo WhatsApp e você não para o atendimento</h1>
+        <p>A Agenda Salão responde na conversa, mostra os horários livres e anota tudo na agenda da sua barbearia ou do seu salão.</p>
+        <a class="botao" href="demo/">Experimentar a demonstração</a>
+        <p class="nota">Abre aqui mesmo, sem cadastro. Os clientes são fictícios e nada é enviado.</p>
+      </div>
+      <div class="conversa" role="img" aria-label="Exemplo de conversa: o cliente pede um horário, escolhe uma barba amanhã às 13:30 e recebe a confirmação.">
+        <p class="cliente">Oi, tem horário amanhã?</p>
+        <p>Tem sim! Escolha o serviço e o horário.</p>
+        <p class="cliente">Barba, 13:30</p>
+        <p>Agendado! Barba com João, amanhã às 13:30.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="bloco largura">
+    <h2>Como funciona</h2>
+    <ol class="passos">
+      <li><h3>O cliente manda “oi”</h3><p>Ele usa o WhatsApp que já tem no celular. Não precisa baixar outro aplicativo.</p></li>
+      <li><h3>Escolhe tocando nas opções</h3><p>Profissional, serviço, dia e horário. Só aparecem os horários que estão livres.</p></li>
+      <li><h3>O horário entra na agenda</h3><p>Depois de confirmar, aquele horário deixa de aparecer para os outros clientes.</p></li>
+    </ol>
+  </section>
+
+  <section class="bloco largura">
+    <h2>O que ele resolve</h2>
+    <div class="lista">
+      <div><h3>Encaixes</h3><p>Se uma barba termina às 10h20, o horário das 10h20 já aparece para o próximo cliente.</p></div>
+      <div><h3>Horário duplicado</h3><p>Se dois clientes tocarem no mesmo horário, só um consegue. O outro vê o que sobrou.</p></div>
+      <div><h3>Desmarcação</h3><p>O cliente vê e desmarca os próprios horários pela conversa, e a vaga volta a ficar livre.</p></div>
+      <div><h3>Salão ou profissional</h3><p>Serve para o salão inteiro ou para quem trabalha por conta própria. Cada profissional tem a sua agenda.</p></div>
+    </div>
+  </section>
+
+  <section class="bloco largura situacao">
+    <h2>Em que pé está</h2>
+    <p>O projeto está em fase de testes e ainda não atende salões. A marcação pela conversa já existe. A tela da agenda que aparece na demonstração e os lembretes automáticos ainda estão em desenvolvimento.</p>
+  </section>
+
+  <section class="bloco largura privacidade">
+    <h2>Privacidade nesta página</h2>
+    <p>Esta página e a demonstração não pedem cadastro, não usam cookies e não enviam o que você digita. Se você personalizar a demonstração, os dados ficam salvos só no seu navegador.</p>
+    <p>A página é hospedada no GitHub Pages, que pode registrar dados técnicos de acesso, como o endereço IP. Veja a <a href="https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement">política de privacidade do GitHub</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="largura">
+    <p>WhatsApp é uma marca da Meta. A Agenda Salão é um projeto independente, sem vínculo com a Meta.</p>
+  </div>
+</footer>
+
+</body>
+</html>
