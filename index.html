@@ -55,7 +55,8 @@
   .passos p, .lista p { color: var(--tinta-2); }
   .lista { display: grid; gap: 26px 40px; }
   .situacao p + p, .privacidade p + p { margin-top: 12px; }
-  .situacao p, .privacidade p { max-width: 42em; }
+  .situacao p, .contato p, .privacidade p { max-width: 42em; }
+  .contato a { font-weight: 650; overflow-wrap: anywhere; }
 
   footer { background: var(--fundo); border-top: 1px solid var(--linha); color: var(--tinta-2); font-size: .92rem; }
   footer .largura { padding-block: 28px calc(28px + env(safe-area-inset-bottom)); }
@@ -114,9 +115,14 @@
     <p>O projeto está em fase de testes e ainda não atende salões. A marcação pela conversa já existe. A tela da agenda que aparece na demonstração e os lembretes automáticos ainda estão em desenvolvimento.</p>
   </section>
 
+  <section class="bloco largura contato">
+    <h2>Quer testar no seu salão?</h2>
+    <p>Escreva para <a href="mailto:wevertonmbrt@gmail.com?subject=Agenda%20Sal%C3%A3o">wevertonmbrt@gmail.com</a> e conte quantos profissionais atendem e como os clientes marcam hoje.</p>
+  </section>
+
   <section class="bloco largura privacidade">
     <h2>Privacidade nesta página</h2>
-    <p>Esta página e a demonstração não pedem cadastro, não usam cookies e não enviam o que você digita. Se você personalizar a demonstração, os dados ficam salvos só no seu navegador.</p>
+    <p>Esta página e a demonstração não pedem cadastro, não usam cookies e não enviam o que você digita. Se você personalizar a demonstração, os dados ficam salvos só no seu navegador. Se você escrever para o e-mail de contato, ele será usado só para responder a você.</p>
     <p>A página é hospedada no GitHub Pages, que pode registrar dados técnicos de acesso, como o endereço IP. Veja a <a href="https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement">política de privacidade do GitHub</a>.</p>
   </section>
 </main>
